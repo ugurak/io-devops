@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Sıfır kurulum: secrets → temizlik → deploy → seed kullanıcılar
 #
-#   ./start.sh                 # wipe + deploy + seed (önerilen)
-#   ./start.sh --keep-data     # volume'ları silme (DB kalır)
+#   ./start.sh                 # deploy + seed (veri volume'ları KALIR)
+#   ./start.sh --wipe-data     # sıfır kurulum: veri volume'ları silinir (alan adı onayı ister; yedekler kalır)
 #   ./start.sh --no-clean      # mevcut stack'e dokunma
 #   ./start.sh --no-seed       # seed-role-users atla
 #   ./start.sh --secrets-only  # yalnızca .env
@@ -20,7 +20,7 @@ EXAMPLE="$ROOT/.env.example"
 SECRETS_ONLY=false
 FORCE=false
 DO_CLEAN=true
-WIPE_VOLUMES=true
+WIPE_VOLUMES=false
 DO_SEED=true
 DEPLOY_ARGS=()
 
@@ -29,15 +29,17 @@ for arg in "$@"; do
     --secrets-only) SECRETS_ONLY=true ;;
     --force) FORCE=true ;;
     --no-clean) DO_CLEAN=false ;;
-    --keep-data) WIPE_VOLUMES=false ;;
+    --keep-data) WIPE_VOLUMES=false ;;  # eski kullanım; artık varsayılan
+    --wipe-data) WIPE_VOLUMES=true ;;
     --no-seed) DO_SEED=false ;;
     --infra-only|--app-only) DEPLOY_ARGS+=("$arg") ;;
     -h|--help)
       cat <<'EOF'
 Kullanım: ./start.sh [seçenekler]
 
-  (varsayılan)     Temizlik (volume dahil) → deploy → seed (5× rol)
-  --keep-data      Volume silme (DB/MinIO/ES kalır)
+  (varsayılan)     Konteyner temizliği → deploy → seed (5× rol); DB/MinIO/ES verisi KALIR
+  --wipe-data      Sıfır kurulum: veri volume'larını da sil (site alan adı yazılarak onaylanır;
+                   etkileşimsiz: CONFIRM_WIPE=<alan adı>). Yedek volume'u hiçbir durumda silinmez.
   --no-clean       Mevcut konteynerlere dokunma
   --no-seed        seed-role-users.sh çalıştırma
   --secrets-only   Yalnızca .env doldur
@@ -269,6 +271,7 @@ load_env
 
 if [[ "$DO_CLEAN" == true ]]; then
   echo ""
+  [[ "$WIPE_VOLUMES" == true ]] && confirm_wipe "./start.sh --wipe-data"
   clean_stack "$WIPE_VOLUMES"
 fi
 

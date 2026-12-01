@@ -3,7 +3,7 @@
 #
 #   ./down.sh              # yalnızca app + caddy
 #   ./down.sh --all        # tüm stack
-#   ./down.sh --all -v     # volume'lar dahil (destructive)
+#   ./down.sh --all -v     # volume'lar dahil (VERİ SİLİNİR: alan adı onayı ister; yedekler kalır)
 #
 set -euo pipefail
 
@@ -52,7 +52,10 @@ fi
 
 load_env
 VOL_FLAG=()
-[[ "$DO_VOLUMES" == true ]] && VOL_FLAG=(-v)
+if [[ "$DO_VOLUMES" == true ]]; then
+  confirm_wipe "./down.sh -v"
+  VOL_FLAG=(-v)
+fi
 
 echo -e "${GREEN}=== İstanbul Ofset down ===${NC}"
 
@@ -66,7 +69,11 @@ if [[ "$DO_INFRA" == true ]]; then
   DIRS=(); while read -r d; do DIRS+=("$d"); done < <(infra_dirs)
   echo -e "${YELLOW}→ ${DIRS[*]}${NC}"
   for (( i=${#DIRS[@]}-1; i>=0; i-- )); do
-    compose "${DIRS[$i]}" down "${VOL_FLAG[@]+"${VOL_FLAG[@]}"}" || true
+    if [[ "${DIRS[$i]}" == backup ]]; then
+      compose backup down || true  # yedek volume'u -v ile de silinmez
+    else
+      compose "${DIRS[$i]}" down "${VOL_FLAG[@]+"${VOL_FLAG[@]}"}" || true
+    fi
   done
 fi
 

@@ -174,8 +174,36 @@ compose() {
     "$@")
 }
 
+# Silinmeyen volume: yedekler (istanbulofset_backups) veri silinse de geri dönüş yolu kalsın diye hiçbir temizlikte
+# silinmez. Elle silmek için: docker volume rm istanbulofset_backups
+KEEP_VOLUMES=(istanbulofset_backups)
+
+# Veri silmeden önce onay. Var olan veri volume'larını listeler; site alan adı yazılmadan devam etmez.
+# Etkileşimsiz (CI, ssh komutu) çalıştırmada CONFIRM_WIPE=<SITE_DOMAIN> verilmelidir.
+confirm_wipe() {
+  local what="$1" vols domain="${SITE_DOMAIN:-}" answer=""
+  vols="$(docker volume ls -q --filter 'name=istanbulofset_' 2>/dev/null | grep -vxF -f <(printf '%s\n' "${KEEP_VOLUMES[@]}") || true)"
+  [[ -z "$vols" ]] && return 0
+  echo -e "${RED}!!! ${what}: şu volume'lardaki VERİ KALICI OLARAK SİLİNECEK (veritabanı, görseller, loglar):${NC}" >&2
+  echo "$vols" | sed 's/^/    /' >&2
+  echo "  (yedekler — ${KEEP_VOLUMES[*]} — silinmez; geri yükleme: ./backup/restore.sh)" >&2
+  if [[ -z "$domain" ]]; then
+    echo -e "${RED}SITE_DOMAIN bilinmiyor; silme yapılmadı.${NC}" >&2
+    exit 1
+  fi
+  if [[ -n "${CONFIRM_WIPE:-}" ]]; then
+    answer="$CONFIRM_WIPE"
+  elif [[ -r /dev/tty ]]; then
+    read -r -p "Devam etmek için site alan adını yazın (${domain}): " answer </dev/tty || true
+  fi
+  if [[ "$answer" != "$domain" ]]; then
+    echo -e "${YELLOW}Onaylanmadı — hiçbir şey silinmedi.${NC}" >&2
+    exit 1
+  fi
+}
+
 # Sıfır kurulum: konteynerler (+ isteğe bağlı volume) + eski app imajları
-#   wipe_volumes=true  → named volume'lar silinir (DB/MinIO/ES sıfır)
+#   wipe_volumes=true  → named volume'lar silinir (DB/MinIO/ES sıfır); yedek volume'u (KEEP_VOLUMES) kalır
 clean_stack() {
   local wipe_volumes="${1:-true}"
   echo -e "${YELLOW}=== Temizlik (sıfır kurulum) ===${NC}"
@@ -187,7 +215,7 @@ clean_stack() {
   local d
   for d in "${dirs[@]}"; do
     [[ -f "$ROOT/$d/docker-compose.yaml" ]] || continue
-    if [[ "$wipe_volumes" == true ]]; then
+    if [[ "$wipe_volumes" == true && "$d" != backup ]]; then  # backup: yedek volume'u kalır
       compose "$d" down -v --remove-orphans 2>/dev/null || true
     else
       compose "$d" down --remove-orphans 2>/dev/null || true
@@ -209,7 +237,7 @@ clean_stack() {
 
   if [[ "$wipe_volumes" == true ]]; then
     local vols
-    vols="$(docker volume ls -q --filter 'name=istanbulofset_' 2>/dev/null || true)"
+    vols="$(docker volume ls -q --filter 'name=istanbulofset_' 2>/dev/null | grep -vxF -f <(printf '%s\n' "${KEEP_VOLUMES[@]}") || true)"
     if [[ -n "$vols" ]]; then
       # shellcheck disable=SC2086
       docker volume rm $vols >/dev/null 2>&1 || true

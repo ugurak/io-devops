@@ -129,8 +129,8 @@ chmod +x start.sh deploy.sh stop.sh down.sh update.sh app/up.sh backup/restore.s
 
 Sıra: ELK → Postgres/Redis → MinIO → backup → Gatus → EXTRA_STACKS → api/web (registry pull).
 
-> **Dikkat:** `./start.sh` argümansız **volume'ları siler** (sıfır kurulum). Çalışan sunucuda yeni anahtarları
-> eklemek için `./start.sh --secrets-only`, ardından `./deploy.sh` kullanın.
+> **Veri:** `./start.sh` artık volume'ları **silmez**. Sıfır kurulum için `./start.sh --wipe-data` (site alan adı
+> yazılarak onaylanır). `istanbulofset_backups` yedek volume'u hiçbir temizlikte silinmez.
 
 ```bash
 ./deploy.sh --infra-only   # yalnızca altyapı

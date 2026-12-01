@@ -3,7 +3,7 @@
 # Her açılışta çalışır; aynı kimlikli nesnelerin üzerine yazar (panoda elle yapılan değişiklikler sıfırlanır).
 # KIBANA_URL, isteğe bağlı KIBANA_USER/KIBANA_PASSWORD ve JAEGER_URL (trace_id → iz bağlantısı) ortam değişkenleri.
 set -eu
-K="${KIBANA_URL:-http://kibana:5601}"
+K="${KIBANA_URL:-http://istanbulofset-kibana:5601}"
 AUTH=""
 [ -n "${KIBANA_USER:-}" ] && AUTH="-u ${KIBANA_USER}:${KIBANA_PASSWORD:-}"
 echo "Kibana bekleniyor: $K"

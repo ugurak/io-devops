@@ -5,6 +5,6 @@
 # Sonra: docker exec nginx-proxy nginx -t && docker exec nginx-proxy nginx -s reload
 #
 # /health ve /ready bağımlılık durumunu (veritabanı, Redis, SMTP, MinIO…) gösterir: dışarıya kapalı.
-# Gatus iç ağdan (http://api:8080) denetler; dış izleme /live kullanır.
+# Gatus iç ağdan (http://istanbulofset-api:8080) denetler; dış izleme /live kullanır.
 location = /health { return 404; }
 location = /ready  { return 404; }

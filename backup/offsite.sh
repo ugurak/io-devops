@@ -7,6 +7,7 @@
 #   offsite.sh list                 # hedefteki veritabanı yedeklerini listele
 #   offsite.sh fetch-db <dosya>     # bir yedeği /backups'a indir (sonra ./restore.sh <dosya>)
 #   offsite.sh restore-media        # hedefteki medyayı MinIO bucket'ına geri yükle (yalnızca eksik/farklı olanlar)
+#   offsite.sh restore-media <YYYYMMDD>  # o gün eşitlemede silinen/üzerine yazılan medyayı geri yükle (media-deleted)
 #
 # Hedef yoksa hiçbir şey yapmaz (uyarı yazar); yerel pg_dump yedeği yine çalışır.
 #
@@ -49,7 +50,7 @@ fi
 export RCLONE_CONFIG=/tmp/rclone.conf
 : >"$RCLONE_CONFIG"
 export RCLONE_CONFIG_MINIO_TYPE=s3 RCLONE_CONFIG_MINIO_PROVIDER=Minio \
-  RCLONE_CONFIG_MINIO_ENDPOINT="${MINIO_ENDPOINT:-http://minio:9000}" \
+  RCLONE_CONFIG_MINIO_ENDPOINT="${MINIO_ENDPOINT:-http://istanbulofset-minio:9000}" \
   RCLONE_CONFIG_MINIO_ACCESS_KEY_ID="$MINIO_ROOT_USER" RCLONE_CONFIG_MINIO_SECRET_ACCESS_KEY="$MINIO_ROOT_PASSWORD"
 if [ "$target" = drive ]; then
   # drive.file: yalnızca rclone'un oluşturduğu dosyalar. Silinenler çöpe gitmez (15 GB kotayı doldurmasın).
@@ -76,7 +77,17 @@ case "${1:-sync}" in
     rclone delete secure:db --min-age "${retention}d"
 
     # Silinen/üzerine yazılan medya ${retention} gün media-deleted/<tarih> altında tutulur (yanlışlıkla silmeye karşı).
-    log "medya eşitleniyor: minio:$MINIO_BUCKET"
+    # Koruma: kaynak birden yarıdan fazla küçüldüyse (volume silindi, yanlış MinIO'ya bağlanıldı…) eşitleme yapılmaz;
+    # yoksa hedefteki medyanın tamamı media-deleted'e taşınır ve ${retention} gün sonra kalıcı silinir.
+    # Bilerek büyük silme yapıldıysa bir kez: docker exec -e OFFSITE_ALLOW_SHRINK=1 istanbulofset-offsite sh /offsite.sh
+    src_n="$(rclone lsf -R --files-only --fast-list "minio:$MINIO_BUCKET" | wc -l | tr -d ' ')"
+    dst_n="$(rclone lsf -R --files-only --fast-list secure:media 2>/dev/null | wc -l | tr -d ' ')"
+    if [ "${OFFSITE_ALLOW_SHRINK:-0}" != 1 ] && [ "$dst_n" -gt 20 ] && [ $((src_n * 2)) -lt "$dst_n" ]; then
+      log "HATA: MinIO'da $src_n dosya var, yedekte $dst_n — medya eşitlemesi atlandı (yedek korunuyor)."
+      log "Geri yüklemek için: docker exec istanbulofset-offsite sh /offsite.sh restore-media"
+      exit 1
+    fi
+    log "medya eşitleniyor: minio:$MINIO_BUCKET ($src_n dosya; yedekte $dst_n)"
     rclone sync "minio:$MINIO_BUCKET" secure:media \
       --backup-dir "secure:media-deleted/$(date -u +%Y%m%d)" --fast-list --stats-one-line --stats 0
     # Henüz silinmiş medya yoksa klasör de yoktur ("directory not found"); o durumda temizlenecek bir şey yok.
@@ -104,11 +115,17 @@ case "${1:-sync}" in
     log "indirildi: /backups/$2 — şimdi: ./backup/restore.sh $2"
     ;;
   restore-media)
-    rclone copy secure:media "minio:$MINIO_BUCKET" --stats-one-line --stats 10s
-    log "medya geri yüklendi: minio:$MINIO_BUCKET"
+    if [ -n "${2:-}" ]; then
+      rclone copy "secure:media-deleted/$2" "minio:$MINIO_BUCKET" --ignore-existing --stats-one-line --stats 10s
+      log "medya geri yüklendi (media-deleted/$2 → minio:$MINIO_BUCKET, var olanlara dokunulmadı)"
+    else
+      rclone copy secure:media "minio:$MINIO_BUCKET" --stats-one-line --stats 10s
+      log "medya geri yüklendi: minio:$MINIO_BUCKET"
+      log "silinmiş medya günleri (restore-media <gün> ile geri yüklenir): $(rclone lsf secure:media-deleted --dirs-only 2>/dev/null | tr -d / | tr '\n' ' ')"
+    fi
     ;;
   *)
-    echo "Kullanım: offsite.sh [sync|list|fetch-db <dosya>|restore-media]" >&2
+    echo "Kullanım: offsite.sh [sync|list|fetch-db <dosya>|restore-media [YYYYMMDD]]" >&2
     exit 2
     ;;
 esac

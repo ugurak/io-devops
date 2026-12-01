@@ -93,7 +93,7 @@ endpoints:
   # Arama ve günlük kümesi: "red" = birincil parça yok, site araması/log yazımı bozulur. "yellow" tek düğümde olağan.
   - name: Elasticsearch
     group: Altyapı
-    url: http://elasticsearch:9200/_cluster/health
+    url: http://istanbulofset-elasticsearch:9200/_cluster/health
     headers:
       Authorization: "Basic ${ES_MONITOR_BASIC}"
     <<: *defaults

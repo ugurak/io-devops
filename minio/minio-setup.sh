@@ -10,7 +10,7 @@ if [ -z "${MINIO_APP_USER:-}" ] || [ -z "${MINIO_APP_PASSWORD:-}" ]; then
 fi
 
 for i in $(seq 1 30); do
-  mc alias set io http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null 2>&1 && break
+  mc alias set io http://istanbulofset-minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null 2>&1 && break
   echo "MinIO bekleniyor ($i)"; sleep 3
 done
 

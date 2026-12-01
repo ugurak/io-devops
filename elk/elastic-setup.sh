@@ -6,7 +6,7 @@
 # Elasticsearch güvenlik dizini hazır olana kadar tekrar dener.
 set -eu
 
-ES=http://elasticsearch:9200
+ES=http://istanbulofset-elasticsearch:9200
 
 # $1 = yöntem, $2 = yol, $3 = gövde, $4 = açıklama. Başarısızlıkta 1 döner; zorunlu adımlar "|| exit 1" ile durdurur.
 call() {

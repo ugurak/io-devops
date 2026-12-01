@@ -71,7 +71,7 @@ services:
       - ./logstash/pipeline.conf:/usr/share/logstash/pipeline/logstash.conf:ro
     environment:
       LS_JAVA_OPTS: -Xms512m -Xmx512m
-      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      ELASTICSEARCH_HOSTS: http://istanbulofset-elasticsearch:9200
       # Yalnızca istanbulofset-logs-* dizinlerine yazabilen kullanıcı (elastic-setup oluşturur).
       ELASTIC_USER: istanbulofset_logstash
       ELASTIC_PASSWORD: ${LOGSTASH_ES_PASSWORD:-${ELASTIC_PASSWORD}}
@@ -140,7 +140,7 @@ services:
       elastic-setup:
         condition: service_completed_successfully
     environment:
-      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      ELASTICSEARCH_HOSTS: http://istanbulofset-elasticsearch:9200
       ELASTICSEARCH_USERNAME: kibana_system
       ELASTICSEARCH_PASSWORD: ${KIBANA_SYSTEM_PASSWORD:-${ELASTIC_PASSWORD}}
       TELEMETRY_OPTIN: "false"
@@ -174,7 +174,7 @@ services:
       options: { max-size: "10m", max-file: "3" }
     depends_on: [kibana]
     environment:
-      KIBANA_URL: http://kibana:5601
+      KIBANA_URL: http://istanbulofset-kibana:5601
       KIBANA_USER: elastic
       KIBANA_PASSWORD: ${ELASTIC_PASSWORD}
       JAEGER_URL: ${JAEGER_PUBLIC_URL:-}
